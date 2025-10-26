@@ -5,27 +5,48 @@ import java.time.LocalTime;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
  * Simple CRON Expression Parser to calculate next execution time.
  * 
  * Supported formats:
- *  - "*/
-//10*****" → Every 10 seconds*-"0 */5 * * * *"→Every 5 minutes*-"0 0 */2 * * *"→Every 2 hours*-"0 0 12 * * *"→Daily at noon*-"0 0 9 * * MON-FRI"→Weekdays at 9 AM*-"0 30 14 * * *"→Daily at 2:30 PM*/
+ * - "
+ */
+// 10*****" → Every 10 seconds*-"0 */5 * * * *"→Every 5 minutes*-"0 0 */2 * *
+// *"→Every 2 hours*-"0 0 12 * * *"→Daily at noon*-"0 0 9 * * MON-FRI"→Weekdays
+// at 9 AM*-"0 30 14 * * *"→Daily at 2:30 PM*/
+
+// /**
+// * Simple CRON Expression Parser to calculate next execution time.
+// *
+// * Supported formats:
+// * - "*/10 * * * * *" → Every 10 seconds
+// * - "0 */5 * * * *" → Every 5 minutes
+// * - "0 0 */2 * * *" → Every 2 hours
+// * - "0 0 12 * * *" → Daily at noon
+// * - "0 0 9 * * MON-FRI" → Weekdays at 9 AM
+// * - "0 30 14 * * *" → Daily at 2:30 PM
+// */
 
 @Service
 public class CronExpressionParser {
+
+    private static final Logger logger = LoggerFactory.getLogger(CronExpressionParser.class);
 
     /**
      * Calculate next execution time from CRON expression.
      */
     public LocalDateTime calculateNextRunTime(String cronExpression) {
         LocalDateTime now = LocalDateTime.now();
+        logger.debug("🕐 Calculating next run time | Cron: {} | Now: {}", cronExpression, now);
 
         try {
             String[] parts = cronExpression.trim().split("\\s+");
             if (parts.length < 6) {
+                logger.warn("⚠️ Invalid cron expression (need 6 parts): {}", cronExpression);
                 return now.plusMinutes(1);
             }
 
@@ -40,29 +61,27 @@ public class CronExpressionParser {
             long minuteIncrement = parseIncrement(minute);
             long hourIncrement = parseIncrement(hour);
 
+            LocalDateTime nextRun;
+
             if (secondIncrement > 0) {
-                return now.plusSeconds(secondIncrement);
+                nextRun = now.plusSeconds(secondIncrement);
+            } else if (minuteIncrement > 0) {
+                nextRun = now.plusMinutes(minuteIncrement);
+            } else if (hourIncrement > 0) {
+                nextRun = now.plusHours(hourIncrement);
+            } else if (isFixedTime(hour, minute, second)) {
+                nextRun = calculateNextFixedTime(now, hour, minute, second);
+            } else if (!dayOfWeek.equals("*")) {
+                nextRun = calculateNextWeeklyTime(now, dayOfWeek, hour, minute, second);
+            } else {
+                nextRun = now.plusMinutes(1);
             }
 
-            if (minuteIncrement > 0) {
-                return now.plusMinutes(minuteIncrement);
-            }
-
-            if (hourIncrement > 0) {
-                return now.plusHours(hourIncrement);
-            }
-
-            if (isFixedTime(hour, minute, second)) {
-                return calculateNextFixedTime(now, hour, minute, second);
-            }
-
-            if (!dayOfWeek.equals("*")) {
-                return calculateNextWeeklyTime(now, dayOfWeek, hour, minute, second);
-            }
-
-            return now.plusMinutes(1);
+            logger.debug("✅ Calculated next run time | Cron: {} | Next run: {}", cronExpression, nextRun);
+            return nextRun;
 
         } catch (Exception e) {
+            logger.error("❌ Error calculating next run time for cron: {}", cronExpression, e);
             return LocalDateTime.now().plusMinutes(1);
         }
     }

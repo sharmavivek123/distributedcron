@@ -20,8 +20,7 @@ import java.time.LocalDateTime;
 
 @RestController
 public class FamController {
-    // public static final Logger logger =
-    // LoggerFactory.getLogger(FamController.class);
+
 
     Logger logger = LoggerFactory.getLogger(FamController.class);
 
@@ -35,12 +34,11 @@ public class FamController {
     private CronExpressionParser cronParser;
 
 
-
     @RequestMapping(path = "/health", method = RequestMethod.GET)
     public ResponseEntity<String> healthCheck() {
         LocalDateTime next = cronParser.calculateNextRunTime("0 */5 * * * *");
         System.out.println("Next run: " + next);
-        return ResponseEntity.ok("SUCCESS "+ next );
+        return ResponseEntity.ok("SUCCESS " + next);
     }
 
     @RequestMapping(path = "/db/health", method = RequestMethod.GET)

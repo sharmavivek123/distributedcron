@@ -26,9 +26,7 @@ public class JavaBackendInterviewApplication {
 	@Bean
 	public CommandLineRunner initializeCronSchedules(DistributedLockService distributedLockService) {
 		return args -> {
-			logger.info("═══════════════════════════════════════════════════");
 			logger.info("🚀 Initializing cron schedules...");
-
 			// Initialize all cron job schedules
 			distributedLockService.initializeCronSchedule(CronJobType.JOB_SCHEDULER);
 			distributedLockService.initializeCronSchedule(CronJobType.CLEANUP_OLD_FAILED_RECORDS);
@@ -36,7 +34,6 @@ public class JavaBackendInterviewApplication {
 			distributedLockService.initializeCronSchedule(CronJobType.RESET_FAILED_JOBS);
 
 			logger.info("✅ All cron schedules initialized successfully");
-			logger.info("═══════════════════════════════════════════════════");
 		};
 	}
 }

@@ -53,10 +53,8 @@ public class JobMaintenanceService {
         try {
             LocalDateTime cutoffDate = LocalDateTime.now().minusDays(90);
             String status = "FAILED_PERMANENT";
-
             // Delete records with status 'FAILED_PERMANENT' older than 90 days
             int deletedCount = jobExecutionRepo.deleteByStatusAndCreatedAtBefore(status, cutoffDate);
-
             logger.info("Deleted {} old failed execution records", deletedCount);
 
         } catch (Exception e) {
@@ -84,7 +82,6 @@ public class JobMaintenanceService {
 
             // Disable jobs created more than 1 year ago
             int disabledCount = jobRepo.disableOldJobs(now, cutoffDate);
-
             logger.info("Disabled {} old jobs", disabledCount);
 
         } catch (Exception e) {
