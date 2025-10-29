@@ -38,6 +38,11 @@ public class JobExecutionService {
         logger.info("🚀 Executing job: {} | Target API: {} | HTTP Method: {} | Request Body: {}",
                 job.getId(), job.getApiUrl(), job.getHttpMethod(), job.getRequestBody());
 
+        LocalDateTime scheduledAt = LocalDateTime.now();
+        long startMillis = System.currentTimeMillis();
+
+        JobExecution execution = createExecutionRecord(job, scheduledAt);
+
         try {
             // Prepare HTTP request
             HttpHeaders headers = new HttpHeaders();
@@ -45,45 +50,76 @@ public class JobExecutionService {
             HttpEntity<String> entity = new HttpEntity<>(job.getRequestBody(), headers);
 
             logger.info("📤 Sending HTTP {} request to: {}", job.getHttpMethod(), job.getApiUrl());
-
             ResponseEntity<String> response = restTemplate.exchange(
                     job.getApiUrl(),
                     HttpMethod.valueOf(job.getHttpMethod()),
                     entity,
                     String.class);
+            long durationMs = System.currentTimeMillis() - startMillis;
 
-            logger.info("📥 Response received | Status Code: {} | Response Body: {}",
-                    response.getStatusCode(), response.getBody());
+            LocalDateTime executedAt = LocalDateTime.now();
+
+            logger.info("📥 Response received | Status Code: {} | Response Body: {} | Duration: {}ms",
+                    response.getStatusCode(), response.getBody(), durationMs);
+
+            // Save successful execution record
+            execution.setStatus("SUCCESS");
+            execution.setHttpStatus(response.getStatusCode().value());
+            execution.setResponseBody(response.getBody());
+            execution.setDurationMs(durationMs);
+            execution.setExecutedAt(executedAt);
+            execution.setCreatedAt(executedAt);
+            jobExecutionRepo.save(execution);
 
             // Job SUCCESS - update job table's next_run_time
             updateJobNextRunTime(job);
-            logger.info("✅ Job {} executed successfully | Next run time: {}",
-                    job.getId(), job.getNextRunTime());
+            logger.info("✅ Job {} executed successfully | Next run time: {} | Duration: {}ms",
+                    job.getId(), job.getNextRunTime(), durationMs);
 
         } catch (Exception e) {
             logger.error("❌ Job execution failed for job: {}", job.getId());
-            handleJobFailure(job, e);
+            long durationMs = System.currentTimeMillis() - startMillis;
+
+            if (!job.getExecutionType().equalsIgnoreCase("EXACTLY_ONCE")) {
+                handleJobFailure(job, execution, e, durationMs);
+            } else {
+                // For EXACTLY_ONCE, just save the failure but don't retry
+                execution.setStatus("FAILED");
+                execution.setResponseBody(e.getMessage());
+                execution.setDurationMs(durationMs);
+                execution.setExecutedAt(LocalDateTime.now());
+                execution.setCreatedAt(LocalDateTime.now());
+                jobExecutionRepo.save(execution);
+            }
         }
     }
 
-    private void handleJobFailure(Job job, Exception e) {
+    private JobExecution createExecutionRecord(Job job, LocalDateTime scheduledAt) {
+        JobExecution execution = new JobExecution();
+        execution.setJobId(job.getId());
+        execution.setStatus("RUNNING");
+        execution.setScheduledAt(scheduledAt);
+        execution.setRetryCount(0);
+        execution.setCreatedAt(LocalDateTime.now());
+        return jobExecutionRepo.save(execution);
+    }
+
+    private void handleJobFailure(Job job, JobExecution execution, Exception e, long durationMs) {
         logger.error("Job {} FAILED: {}", job.getId(), e.getMessage());
 
-        // Get or create job_execution record
-        JobExecution execution = getOrCreateExecution(job.getId());
-
-        // Update retry_count + 1
+        LocalDateTime executedAt = LocalDateTime.now();
         execution.setRetryCount(execution.getRetryCount() + 1);
         execution.setStatus("FAILED");
         execution.setResponseBody(e.getMessage());
-        execution.setExecutedAt(LocalDateTime.now());
-        execution.setCreatedAt(LocalDateTime.now());
+        execution.setDurationMs(durationMs);
+        execution.setExecutedAt(executedAt);
+        execution.setCreatedAt(executedAt);
 
         // Compute next_retry_time
         LocalDateTime nextRetryTime = cronParser.calculateNextRunTime(job.getCronSchedule());
         execution.setNextRetryTime(nextRetryTime);
 
-        // If retry_count >= 3, mark as permanent failure and update job table
+        // If retry_count >= 3, mark as permanent failure
         if (execution.getRetryCount() >= 3) {
             handlePermanentFailure(job, execution);
         } else {

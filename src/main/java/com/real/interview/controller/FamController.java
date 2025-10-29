@@ -43,7 +43,7 @@ public class FamController {
 
     @RequestMapping(path = "/db/health", method = RequestMethod.GET)
     public String healthCheckV4() {
-        kafkaMessageProducer.sendMessage("test", "hello world1");
+        kafkaMessageProducer.sendMessage("job-execution-topic", "hello world1");
         return "Success";
     }
 

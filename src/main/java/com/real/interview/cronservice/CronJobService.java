@@ -92,25 +92,9 @@ public class CronJobService {
     private void pushJobToKafka(Job job, boolean isRetry) {
         try {
             String jobJson = objectMapper.writeValueAsString(job);
-            String action = isRetry ? "retrying" : "pushing";
-
-            logger.info("📤 {} job {} to Kafka topic: job-execution-topic",
-                    action.substring(0, 1).toUpperCase() + action.substring(1),
-                    job.getId());
-
-            kafkaProducer.sendMessage("job-execution-topic", job.getId(), jobJson)
-                    .thenAccept(result -> {
-                        logger.info("✅ Job {} sent to Kafka | Topic: {} | Partition: {} | Offset: {}",
-                                job.getId(),
-                                result.getRecordMetadata().topic(),
-                                result.getRecordMetadata().partition(),
-                                result.getRecordMetadata().offset());
-                    })
-                    .exceptionally(ex -> {
-                        logger.error("❌ Failed to send job {} to Kafka: {}",
-                                job.getId(), ex.getMessage(), ex);
-                        return null;
-                    });
+            String action = isRetry ? "Retrying" : "Pushing";
+            logger.info("📤 {} job {} to Kafka", action, job.getId());
+            kafkaProducer.sendMessage("job-execution", job.getId(), jobJson);
         } catch (Exception e) {
             logger.error("❌ Error pushing job {} to Kafka", job.getId(), e);
         }

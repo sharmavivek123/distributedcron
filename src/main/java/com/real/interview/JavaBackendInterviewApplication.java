@@ -6,6 +6,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -15,6 +16,7 @@ import com.real.interview.service.DistributedLockService;
 @SpringBootApplication
 @EnableScheduling
 @EnableAsync
+@EnableKafka
 public class JavaBackendInterviewApplication {
 
 	private static final Logger logger = LoggerFactory.getLogger(JavaBackendInterviewApplication.class);
@@ -27,6 +29,7 @@ public class JavaBackendInterviewApplication {
 	public CommandLineRunner initializeCronSchedules(DistributedLockService distributedLockService) {
 		return args -> {
 			logger.info("🚀 Initializing cron schedules...");
+
 			// Initialize all cron job schedules
 			distributedLockService.initializeCronSchedule(CronJobType.JOB_SCHEDULER);
 			distributedLockService.initializeCronSchedule(CronJobType.CLEANUP_OLD_FAILED_RECORDS);
