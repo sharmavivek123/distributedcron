@@ -25,7 +25,8 @@ public class KafkaMessageConsumer {
         logger.info("✅ KafkaMessageConsumer bean created");
     }
 
-    //  @KafkaListener(topics = "job-execution-topic-test", groupId = "${spring.kafka.consumer.group-id}")
+    // @KafkaListener(topics = "job-execution-topic-test", groupId =
+    // "${spring.kafka.consumer.group-id}")
     @KafkaListener(topics = "job-execution", groupId = "${spring.kafka.consumer.group-id}")
     public void consumeJobMessage(@Payload String jobJson, Acknowledgment acknowledgment) {
         logger.info("📨 Received job message from Kafka | Message length: {}", jobJson != null ? jobJson.length() : 0);
@@ -41,9 +42,11 @@ public class KafkaMessageConsumer {
 
         } catch (Exception e) {
             logger.error("❌ Error processing job message | Error: {}", e.getMessage(), e);
+            // Always acknowledge to prevent infinite reprocessing
+            // Messages are already being retried by the scheduler
+            acknowledgment.acknowledge();
         }
     }
-
 
     @KafkaListener(topics = "merchant-topic", groupId = "${spring.kafka.consumer.group-id}")
     public void consumeMerchantMessage(@Payload String message, Acknowledgment acknowledgment) {

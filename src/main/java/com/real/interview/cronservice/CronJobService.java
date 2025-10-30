@@ -40,7 +40,8 @@ public class CronJobService {
     private DistributedLockService distributedLockService;
 
     // Runs every second to fetch jobs and push to Kafka
-    @Scheduled(fixedRate = 1000)
+   // @Scheduled(fixedRate = 1000)
+    @Scheduled(fixedRate = 100000)
     @Async
     public void runEverySecond() {
         LocalDateTime now = LocalDateTime.now();

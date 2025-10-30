@@ -35,6 +35,12 @@ public class KafkaConsumerConfig {
         configProps.put(ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, 180000);
         configProps.put(ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG, 30000);
         configProps.put(ConsumerConfig.HEARTBEAT_INTERVAL_MS_CONFIG, 10000);
+        configProps.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 10);
+
+        // Connection stability - prevent buffer underflow errors
+        configProps.put(ConsumerConfig.REQUEST_TIMEOUT_MS_CONFIG, 30000);
+        configProps.put(ConsumerConfig.FETCH_MIN_BYTES_CONFIG, 1);
+        configProps.put(ConsumerConfig.FETCH_MAX_WAIT_MS_CONFIG, 500);
 
         return new DefaultKafkaConsumerFactory<>(configProps);
     }
